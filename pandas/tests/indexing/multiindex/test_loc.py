@@ -583,6 +583,28 @@ def test_loc_getitem_lowerdim_corner(multiindex_dataframe_random_data):
     assert result == expected
 
 
+def test_loc_getitem_ambiguous_tuple_missing_key_raises():
+    mi = MultiIndex.from_tuples([(1, 2), (3, 4)])
+    df = DataFrame([[10, 20], [30, 40]], index=mi, columns=[100, 200])
+
+    with pytest.raises(KeyError, match=r"\(1, 100\)"):
+        df.loc[(1, 100)]
+
+
+def test_loc_setitem_ambiguous_tuple_expands_multiindex_row():
+    mi = MultiIndex.from_tuples([(1, 2), (3, 4)])
+    df = DataFrame([[1, 2], [3, 4]], index=mi, columns=["a", "b"])
+
+    df.loc[(1, 2019)] = [5, 6]
+
+    expected = DataFrame(
+        [[1, 2], [3, 4], [5, 6]],
+        index=MultiIndex.from_tuples([(1, 2), (3, 4), (1, 2019)]),
+        columns=["a", "b"],
+    )
+    tm.assert_frame_equal(df, expected)
+
+
 def test_loc_setitem_single_column_slice():
     # case from https://github.com/pandas-dev/pandas/issues/27841
     df = DataFrame(

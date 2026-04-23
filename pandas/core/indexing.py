@@ -790,6 +790,20 @@ class _LocationIndexer(NDFrameIndexerBase):
         ax = self.obj._get_axis(0)
 
         if (
+            isinstance(key, tuple)
+            and isinstance(ax, MultiIndex)
+            and self.name == "loc"
+            and self.axis is None
+            and len(key) == self.ndim == ax.nlevels
+            and all(is_hashable(x, allow_slice=False) for x in key)
+        ):
+            # For an axis-0 MultiIndex with nlevels == ndim, a plain tuple key
+            # is ambiguous with multi-axis indexing. Prefer the MultiIndex row-key
+            # interpretation to avoid silently switching behavior when labels are
+            # missing.
+            return self._convert_to_indexer(key, axis=0)
+
+        if (
             isinstance(ax, MultiIndex)
             and self.name != "iloc"
             and is_hashable(key, allow_slice=False)
@@ -1810,7 +1824,7 @@ class _LocIndexer(_LocationIndexer):
         except KeyError as ek:
             # raise KeyError if number of indexers match
             # else IndexingError will be raised
-            if self.ndim < len(tup) <= self.obj.index.nlevels:
+            if len(tup) <= self.obj.index.nlevels:
                 raise ek
             raise IndexingError("No label returned") from ek
 
